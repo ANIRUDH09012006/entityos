@@ -1,0 +1,30 @@
+# Offline benchmark report
+
+Source baseline `a059a719510717012db5d764f255431632d2a0f8`. Node.js v24.24.0 was used in the workspace. The benchmark invokes the repository's existing matching, claim grouping and research scheduler functions. Run `node --expose-gc benchmarks/evaluate.mjs` from the repository root to regenerate results.
+
+## Candidate matching
+
+The deterministic fixture contains 3,000 records for 1,000 synthetic entities across three providers. Four entities share each displayed name. Some records omit affiliations, abbreviate names or report alternate affiliations. Twenty percent of name groups include a same-name, same-institution collision. Ground truth is the fixture's hidden entity ID. Each entity contributes three positive cross-provider pairs.
+
+The evaluation considers cross-provider pairs within normalized-name buckets and counts missed true pairs in recall. Name-only matching and the existing `matchLead` function use the same fixture.
+
+| Method | Precision | Recall | F1 |
+|---|---:|---:|---:|
+| Name only | 25.00% | 96.07% | 0.397 |
+| Name + affiliation lead | 90.85% | 78.80% | 0.844 |
+
+The lead method returned 2,364 true and 238 false candidate pairs, with 636 missed pairs. The higher precision comes with lower recall. This is a controlled synthetic candidate-link evaluation. A returned lead is not a confirmed identity. Real-world accuracy requires independently annotated, representative data.
+
+## Claim grouping
+
+The test groups 3,000 synthetic records for 1,000 stable identifiers. The fixture contains 200 entities with a deliberately conflicting publication year. Assertions verify that all 200 are flagged and no other entity is flagged. Each conflict produces two year-specific claim entries, for 400 flagged entries. This checks deterministic behavior on a constructed fixture.
+
+A separate scale test groups 1,000, 10,000 and 100,000 records with one distinct synthetic identifier and two claims per record. It measures the grouping function alone. See `results.json` for observed median and p95 times over three runs. This test does not include external search, document extraction, or cross-record matching at that scale.
+
+## Concurrency
+
+A mock search function adds 20 ms of delay per request. The same eight requests run once with serialized mock I/O and once with the existing concurrent scheduler. The measured speedup is recorded in `results.json`. This is a simulated I/O comparison and does not establish live API speedup.
+
+## Tests and limitations
+
+The existing 20 Node.js tests passed. Tests use fixtures or mocked responses for external integrations. No live paid services, external profiles, or model inference were used. Optional embeddings, live source quality, real-world identity matching, and production latency remain unverified.
