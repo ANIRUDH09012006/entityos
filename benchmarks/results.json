@@ -1,0 +1,72 @@
+{
+  "node": "v24.24.0",
+  "matching": {
+    "records": 3000,
+    "entities": 1000,
+    "candidatePairs": 11528,
+    "positivePairs": 3000,
+    "nameOnly": {
+      "tp": 2882,
+      "fp": 8646,
+      "fn": 118,
+      "precision": 0.25,
+      "recall": 0.9606666666666667,
+      "f1": 0.3967511013215859
+    },
+    "affiliationLead": {
+      "tp": 2364,
+      "fp": 238,
+      "fn": 636,
+      "precision": 0.9085318985395849,
+      "recall": 0.788,
+      "f1": 0.843984291324527
+    }
+  },
+  "matchingTiming": {
+    "medianMs": 23.76926000000003,
+    "p95Ms": 26.249623000000156,
+    "repetitions": 5
+  },
+  "claims": {
+    "groups": 1000,
+    "claims": 2200,
+    "conflicts": 400,
+    "multi": 1800
+  },
+  "scalability": [
+    {
+      "records": 1000,
+      "medianMs": 5.207634000000013,
+      "p95Ms": 5.780758999999989,
+      "repetitions": 3
+    },
+    {
+      "records": 10000,
+      "medianMs": 95.82941100000005,
+      "p95Ms": 152.686806,
+      "repetitions": 3
+    },
+    {
+      "records": 100000,
+      "medianMs": 587.1008219999999,
+      "p95Ms": 645.1039680000001,
+      "repetitions": 3
+    }
+  ],
+  "mockIO": {
+    "description": "20 ms injected search delay, same task count, one run each; local simulation only",
+    "sequential": {
+      "calls": 8,
+      "attempts": 8,
+      "elapsedMs": 161.63092599999982,
+      "status": "complete"
+    },
+    "concurrent": {
+      "calls": 8,
+      "attempts": 8,
+      "elapsedMs": 61.30312599999979,
+      "status": "complete"
+    },
+    "speedup": 2.6365853839166435
+  }
+}
