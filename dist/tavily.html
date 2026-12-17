@@ -1,0 +1,184 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EntityOS | Public professional sources</title><style>
+:root{color-scheme:dark}body{margin:auto;max-width:1000px;padding:32px 20px;background:#081521;color:#eafaff;font:16px system-ui}header,form,article{background:#102534;border:1px solid #284b63;border-radius:12px;padding:20px;margin-bottom:14px}h1{font-size:clamp(36px,7vw,58px);margin:8px 0}a,.tag{color:#70f3e8}.tag{font-size:12px;letter-spacing:1px;text-transform:uppercase}p{color:#abc2cf}form{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}label{flex:1 1 170px}input,select,button{display:block;width:100%;box-sizing:border-box;padding:10px;margin-top:4px;border-radius:5px;border:1px solid #345970;background:#091824;color:inherit;font:inherit}button{width:auto;background:#70f3e8;color:#083038;font-weight:bold;cursor:pointer}button:disabled{opacity:.55}h3{margin:5px 0}article a{overflow-wrap:anywhere}
+.identity{display:flex;align-items:center;gap:14px}.avatar{width:52px;height:52px;flex:0 0 52px;border-radius:12px;overflow:hidden;display:grid;place-items:center;background:#163d4d;color:#70f3e8;font-weight:800}.avatar img{width:100%;height:100%;object-fit:cover}.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:9px;margin-top:15px}.facts section{border:1px solid #284b63;border-radius:8px;padding:11px;background:#0a1a28}.facts h4{margin:0;color:#70f3e8;font-size:13px}.facts ul{padding-left:18px;margin:7px 0 0;color:#cae1ec;font-size:14px}.facts li+li{margin-top:6px}details{margin-top:13px;color:#abc2cf;font-size:13px}summary{cursor:pointer}.photo{background:transparent;border:1px solid #345970;color:#abc2cf;font-size:12px;margin:10px 0 0}.photo-note{font-size:12px}small{color:#abc2cf}
+body{max-width:1350px;background:repeating-linear-gradient(0deg,transparent,transparent 23px,#51d2ff0b 24px),repeating-linear-gradient(90deg,transparent,transparent 23px,#51d2ff0b 24px),radial-gradient(ellipse at top right,#155176,#06121d 69%);min-height:100vh}header,form,article,.rail{background:#102c40b8;border-color:#6de3ff58;box-shadow:inset 0 0 24px #41cfff12;backdrop-filter:blur(8px)}header{border-left:4px solid #7befff}header h1{letter-spacing:.05em;text-transform:uppercase}#results{display:grid;grid-template-columns:minmax(180px,260px) minmax(0,1fr);gap:24px}.rail{border:1px solid #6de3ff58;border-radius:12px;padding:14px;max-height:70vh;overflow:auto}.rail button{display:block;width:100%;text-align:left;background:#0a2336;color:#cdefff;border:1px solid #396780;font-size:13px;margin:6px 0;overflow-wrap:anywhere}.rail button[aria-pressed=true]{color:#83efff;border-color:#83efff;background:#123b52}.identity .avatar{width:92px;height:100px;flex-basis:92px;border:1px solid #73d5ff;font-size:23px}.identity{border-bottom:1px solid #6de3ff58;padding-bottom:16px}article{position:relative;box-shadow:6px 6px 0 -2px #0c2637,7px 7px 0 -2px #4285a7,12px 12px 0 -3px #0b2537,13px 13px 0 -3px #316485}.image-source{display:inline-block;margin-top:6px;font-size:12px}.facts section{background:#0b2639ae}.source-strip{font:11px ui-monospace,monospace;letter-spacing:.09em;color:#99c9de;margin-top:22px}@media(max-width:680px){#results{grid-template-columns:1fr}.rail{max-height:200px}}
+</style><header><span class="tag">EntityOS / Local research console</span><h1>Profile console</h1><p>Inspect public professional sources in separate profiles. Results with the same name are not automatically merged.</p><a href="https://osintframework.com/" target="_blank" rel="noopener noreferrer">OSINT Framework source directory ↗</a></header>
+<form id="search"><label>Name<input id="name" required maxlength="100" placeholder="e.g. Anirudh"></label><label>Organization or field (optional)<input id="aff" maxlength="100" placeholder="e.g. IIT Delhi"></label><label>Search source<select id="source"><option>Web</option><option>LinkedIn</option><option>Instagram</option><option>Facebook</option><option>Academic</option></select></label><button id="submit">Search</button></form><p id="status" role="status">Ready to search. No demo data.</p><main id="results"></main><script>
+const $=id=>document.getElementById(id);function add(parent,tag,value){const el=document.createElement(tag);el.textContent=value;parent.append(el);return el;}
+const toolbar=add(document.body,'div','');$('status').before(toolbar);const depth=document.createElement('select');depth.setAttribute('aria-label','Academic results per page');for(const n of [10,20,40]){const option=add(depth,'option',`${n} academic records per page`);option.value=n;}depth.value=20;const all=add($('source'),'option','All professional sources');all.selected=true;toolbar.append(depth);const clear=add(toolbar,'button','Clear local session');const catalogue=add(toolbar,'details','');add(catalogue,'summary','OSINT Framework source registry');const registry=add(catalogue,'div','');catalogue.ontoggle=async()=>{if(!catalogue.open)return;try{const data=await request('/api/catalogue');registry.replaceChildren();add(registry,'p','Catalogue metadata is not permission to automate a source. Search coverage is shown separately.');for(const x of data.resources){const a=add(registry,'a',x.name);a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';add(registry,'p',`${x.category||'Professional resource'} · API: ${x.api??'unknown'} · Registration: ${x.registration??'unknown'} · Catalogue status: ${x.status}`);}}catch(e){registry.textContent=e.message;}};
+async function request(url,options){try{const r=await fetch(url,{...options,signal:AbortSignal.timeout(url.startsWith('/api/photo?')?60000:35000)});const data=await r.json();if(!r.ok)throw Object.assign(Error(data.error),{status:r.status});return data;}catch(e){if(e.name==='TimeoutError'||e.name==='AbortError')throw Error('Local request timed out. Retry when the server is available.');throw e;}}
+let searchState;
+const photoReasons={unsupported:'No permitted photo connector for this source.',inaccessible:'This source requires access or does not allow the public photo request.','not-published':'The source did not publish a usable exact-profile image.',unavailable:'No usable image metadata was returned.',timeout:'The source timed out.','network-error':'The photo source could not be reached.','source-error':'The photo source reported a server error.','rate-limited':'The source is rate-limiting requests. Wait before retrying.'};
+const portraitCacheKey='entityos-exact-source-portraits-v1',portraitTtl=60*60*1000;
+const photoCache=new Map();let photoCacheGeneration=0;
+function loadPhotoCache(){try{for(const [key,item] of JSON.parse(sessionStorage.getItem(portraitCacheKey)||'[]'))if(Date.now()-item.at<portraitTtl&&item.image?.url&&item.image?.credit)photoCache.set(key,item);}catch{}}
+function persistPhotoCache(){try{sessionStorage.setItem(portraitCacheKey,JSON.stringify([...photoCache].slice(-150)));}catch{}}
+function photoKey(row){return JSON.stringify([row.url,row.name||row.title]);}
+function cachedPhoto(row){const key=photoKey(row),v=photoCache.get(key);if(!v)return null;if(Date.now()-v.at>=portraitTtl){photoCache.delete(key);persistPhotoCache();return null;}return v.image;}
+function rememberPhoto(row,image,generation=photoCacheGeneration){if(generation!==photoCacheGeneration)return;const key=photoKey(row);photoCache.delete(key);photoCache.set(key,{image,at:Date.now()});while(photoCache.size>150)photoCache.delete(photoCache.keys().next().value);persistPhotoCache();}
+function forgetPhoto(row){photoCache.delete(photoKey(row));persistPhotoCache();}
+function clearPhotoCache(){photoCacheGeneration++;photoCache.clear();try{sessionStorage.removeItem(portraitCacheKey);}catch{}}
+loadPhotoCache();
+function candidateKey(row){return row.associationKey||(row.orcid?'orcid:'+row.orcid:row.url+'|'+(row.name||''));}
+function query(path,params){return request(path+'?'+new URLSearchParams(params));}
+function initials(name){return (name.match(/[\p{L}\p{N}]+/gu)||[]).slice(0,2).map(w=>[...w][0]).join('').toUpperCase()||'–';}
+function showFacts(grid,items){
+  const sections=new Map();
+  for(const f of items){if(!sections.has(f.category)){const sec=add(grid,'section','');add(sec,'h4',f.category);sections.set(f.category,add(sec,'ul',''));}add(sections.get(f.category),'li',f.text);}
+}
+function imageElement(url,alt){return new Promise(resolve=>{
+  if(!url)return resolve(null);
+  const img=document.createElement('img');img.alt=alt;img.referrerPolicy='no-referrer';
+  const done=value=>{clearTimeout(timer);img.onload=img.onerror=null;resolve(value);};
+  const timer=setTimeout(()=>done(null),16000);img.onload=()=>done(img.naturalWidth>0?img:null);img.onerror=()=>done(null);img.src=url;
+});}
+function profileCard(st,rows){
+  const lead=rows[0],name=lead.name||lead.title,article=document.createElement('article');article.className='profile';
+  const identity=add(article,'div','');identity.className='profile-head';
+  const portrait=add(identity,'div','');portrait.className='portrait';const tile=add(portrait,'div',initials(name));tile.className='portrait-frame';tile.setAttribute('aria-label','No source photo');
+  const credit=add(portrait,'div','');credit.className='portrait-credit';const title=add(identity,'div','');title.className='profile-title';
+  add(title,'span',rows.length+' source record'+(rows.length===1?'':'s')).className='tag';
+  add(title,'h2',name);add(title,'p',lead.associationNote||(lead.orcid?'Shared reported ORCID '+lead.orcid+'. Source association, not independently verified.':'Source candidate. Same-name records stay separate unless there is explicit linking evidence.'));
+  const photoNotice=add(title,'p','Photo will be checked when this card is in view.');photoNotice.className='photo-status';
+  const claimRows=st.snapshot?.claims?.[candidateKey(lead)]||[];
+  if(claimRows.length){const panel=add(article,'details','');add(panel,'summary',claimRows.length+' sourced claims');for(const c of claimRows){const line=add(panel,'details','');add(line,'summary',c.category+' · '+c.text+(c.year?' ('+c.year+')':'')+' · '+c.status);for(const e of c.support){const support=add(line,'p','');sourceLink(support,e.provider+' source',e.url);add(support,'small',' · '+new Date(e.retrievedAt).toLocaleString()+' · '+e.excerpt);}}}
+  const edges=rows.flatMap(r=>(r.relationships||[]).map(e=>({...e,url:r.url}))).filter((e,i,a)=>a.findIndex(x=>x.name===e.name&&x.url===e.url)===i);
+  if(edges.length){const graph=add(article,'details','');add(graph,'summary','Professional evidence graph · '+edges.length+' documented links');add(graph,'p',name).className='tag';for(const e of edges){const branch=add(graph,'div','');branch.className='evidence-edge';add(branch,'strong',e.name);add(branch,'small',' · co-authorship recorded in ');sourceLink(branch,e.work,e.url);}add(graph,'p','Links are tied to publication records. Co-author names are not merged or searched recursively.');}
+  if(st.snapshot){const follow=add(article,'div','');follow.className='research-controls';for(const topic of ['Publications','Projects','Patents']){const b=add(follow,'button','Research '+topic.toLowerCase());b.onclick=()=>startResearch({name:lead.name||st.query.name,aff:st.query.aff,anchor:lead.id,section:topic,source:'All professional sources',mode:'deep'});}}
+  const language=rows.flatMap(x=>(x.fields||[]).filter(f=>f.year).map(f=>[f,x])).sort((a,b)=>a[0].year-b[0].year);
+  if(language.length){const tl=add(article,'section','');add(tl,'h3','Professional timeline');for(const [f,x] of language){const li=add(tl,'div','');sourceLink(li,f.year+' · '+f.text,x.url);}}
+  const evidence=add(article,'section','');evidence.className='profile-evidence';add(evidence,'h3','Professional evidence');
+  const aiJobs=[];
+  for(const x of rows){
+    const section=add(evidence,'section','');section.className='source-card';
+    const source=add(section,'h4','');sourceLink(source,x.title||x.provider,x.url);
+    add(section,'small',x.type+' · '+x.verified+' · '+new Date(x.retrievedAt).toLocaleString()+(x.verificationNote?' · '+x.verificationNote:''));
+    const facts=x.fields||[],grid=add(section,'div','');grid.className='facts';showFacts(grid,facts);
+    if(x.snippet&&!facts.length){const excerpt=add(section,'p',x.snippet);excerpt.className='excerpt';const details=add(section,'details','');add(details,'summary','Original excerpt');add(details,'p',x.snippet);
+      aiJobs.push(async()=>{try{const {ai}=await query('/api/detail',{id:x.id});if(section.isConnected&&ai.facts.length){showFacts(grid,ai.facts.map(f=>({category:f.category,text:f.quote})));excerpt.remove();}else details.remove();}catch{details.remove();}});
+    }else if(!facts.length)add(section,'p','No professional details supplied by this source.');
+    if(x.documentAvailable){const read=add(section,'button','Extract document text'),out=add(section,'div','');read.onclick=async()=>{read.disabled=true;out.textContent='Retrieving source document…';try{const d=await query('/api/document',{id:x.id});out.replaceChildren();sourceLink(out,d.kind+' source',d.url);add(out,'p',d.status+' · '+new Date(d.retrievedAt).toLocaleString());for(const excerpt of d.excerpts)add(out,'blockquote',excerpt);if(!d.excerpts.length)add(out,'p','No usable text extracted.');}catch(e){out.textContent=e.message;}finally{read.disabled=false;}};}
+  }
+  const anchor=rows.find(x=>x.name&&x.fields?.some(f=>f.category==='Affiliations'));
+  if(anchor){const compare=add(article,'button','Review possible same-person matches'),found=add(article,'div','');
+    compare.onclick=async()=>{compare.disabled=true;found.textContent='Checking names and affiliations…';try{
+      const ids=[...st.rows.values()].filter(x=>x.name&&x.url!==anchor.url).slice(0,400).map(x=>x.id).join(',');
+      const data=await query('/api/matches',{id:anchor.id,ids});found.replaceChildren();
+      if(!data.leads.length)add(found,'p','No other-source candidates share this full name and a documented affiliation.');
+      for(const x of data.leads){const box=add(found,'section','');sourceLink(box,x.name+' · '+x.provider,x.url);add(box,'p',x.confidence+' evidence · same full name and '+x.shared.join(', ')+(x.similarity==null?'':' · context similarity '+x.similarity.toFixed(2)+' (not identity confidence)'));}
+      if(data.leads.length)add(found,'small','Review only. No records were merged.');
+    }catch(e){found.textContent=e.message;}finally{compare.disabled=false;}};
+  }
+  const retry=add(title,'button','Retry photo');retry.type='button';retry.hidden=true;
+  const diagnostics=add(title,'details','');diagnostics.hidden=true;add(diagnostics,'summary','Photo lookup details');const diagnosticList=add(diagnostics,'ul','');
+  let started=false,loading=false;const generation=photoCacheGeneration;
+  async function load(force=false){
+    if(loading||!article.isConnected||generation!==photoCacheGeneration||started&&!force)return;loading=true;
+    if(!started){started=true;for(const job of aiJobs)if(article.isConnected)void job();}
+    retry.hidden=true;diagnosticList.replaceChildren();diagnostics.hidden=true;photoNotice.textContent='Checking for a photo on the exact source.';
+    const candidates=[...rows].sort((a,b)=>Number(!!(cachedPhoto(b)||b.image))-Number(!!(cachedPhoto(a)||a.image)));let reason='',canRetry=false,success=false;
+    const report=(x,status)=>{diagnostics.hidden=false;add(diagnosticList,'li',x.type+': '+status);if(!reason||status!==photoReasons.unsupported)reason=status;};
+    async function display(x,image,fromCache=false){
+      if(!image?.url||!image.credit)return false;
+      const label=image.kind==='account-avatar'?'Account avatar for '+x.title:'Source image for '+name;
+      const img=await imageElement(image.url,label)||await imageElement(image.fallback,label);
+      if(!img||!article.isConnected||generation!==photoCacheGeneration)return false;
+      tile.replaceChildren(img);tile.removeAttribute('aria-label');credit.replaceChildren();sourceLink(credit,'Image source',image.credit);
+      rememberPhoto(x,{...image,url:img.src},generation);success=true;
+      photoNotice.textContent=(image.kind==='account-avatar'?'Account avatar published by the source; it may not be a face photo.':'Image supplied by the source; not identity verification.')+(fromCache?' Restored from this tab’s recent photo cache.':'');return true;
+    }
+    try{for(const x of candidates){
+      if(!article.isConnected||generation!==photoCacheGeneration)return;
+      const cached=!force&&cachedPhoto(x);if(cached){if(await display(x,cached,true))return;forgetPhoto(x);}
+      let result;
+      try{result=await query('/api/photo',{id:x.id,...(force?{refresh:'1'}:{})});}
+      catch(e){if(x.image&&await display(x,x.image))return;report(x,e.status===404?'Search result expired after restarting or clearing the server. Run a new search.':e.message);canRetry=canRetry||e.status!==404;continue;}
+      if(!result.image){const message=photoReasons[result.status]||'No usable photo was found.';report(x,message+(result.httpStatus?' (HTTP '+result.httpStatus+')':'')+(result.retryable?' Retry after '+Math.max(30,Math.ceil((result.retryAfterMs||0)/1000))+' seconds.':''));canRetry=canRetry||!!result.retryable;continue;}
+      if(await display(x,result.image))return;
+      if(article.isConnected){await new Promise(r=>setTimeout(r,700));if(await display(x,result.image))return;}
+      report(x,'Source provided an image reference, but the browser could not decode or load it.');canRetry=true;
+    }
+    }finally{loading=false;if(article.isConnected&&!success){photoNotice.textContent=reason||'No sourced photo available.';retry.hidden=!canRetry;}}
+  }
+  retry.onclick=()=>void load(true);
+  return {article,load,signature:signatureOf(rows)};
+}
+function signatureOf(rows){return rows.map(x=>x.id+(x.documentEvidence?'d':'')).join(',');}
+function redraw(st){
+  if(!st.feed){
+    $('results').replaceChildren();
+    const coverage=add($('results'),'details','');coverage.className='coverage';st.summary=add(coverage,'summary','Source coverage');st.cover=add(coverage,'div','');st.cover.className='coverage-grid';
+    st.feed=add($('results'),'section','');st.feed.className='profile-feed';st.feed.setAttribute('aria-label','Professional profiles');
+    st.cards=new Map();st.empty=add(st.feed,'p','No candidate evidence yet.');
+    if('IntersectionObserver' in window)st.observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){st.observer.unobserve(e.target);if(searchState===st)e.target.loadProfile();}},{rootMargin:'180px'});
+  }
+  st.cover.replaceChildren();
+  for(const [source,s] of st.coverage){const item=add(st.cover,'div','');add(item,'strong',source);add(item,'p',s.label);if(s.next!=null){const b=add(item,'button','Load next page');b.onclick=()=>runSource(st,source,s.next);}}
+  const groups=new Map();
+  for(const x of st.rows.values()){const key=candidateKey(x);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(x);}
+  for(const [key,old] of st.cards)if(!groups.has(key)){st.observer?.unobserve(old.article);old.article.remove();st.cards.delete(key);}
+  st.empty.hidden=!!groups.size;
+  for(const [key,rows] of groups){
+    const prev=st.cards.get(key),signature=signatureOf(rows);
+    if(prev?.signature===signature)continue;
+    const card=profileCard(st,rows);st.cards.set(key,card);
+    if(prev){st.observer?.unobserve(prev.article);prev.article.replaceWith(card.article);}
+    else st.feed.append(card.article);
+    card.article.loadProfile=card.load;if(st.observer)st.observer.observe(card.article);else void card.load();
+    if(st.cards.size===1&&card.article.isConnected)void card.load();
+  }
+  const pending=[...st.coverage.values()].filter(x=>['Queued','Searching…'].includes(x.label)).length;
+  st.summary.textContent='Source coverage · '+(st.coverage.size-pending)+' of '+st.coverage.size+' finished';
+  $('status').textContent=groups.size+' candidate '+(groups.size===1?'profile':'profiles')+' · '+st.rows.size+' source records'+(pending?' · '+pending+' sources pending':'');
+}
+async function runSource(st,source,cursor){
+  st.coverage.set(source,{label:'Searching…'});redraw(st);
+  try{
+    const params={...st.query,source};if(cursor!=null)params.cursor=cursor;
+    const data=await query('/api/search',params);if(st!==searchState)return;
+    for(const x of data.results){const key=[x.provider,x.url,x.orcid||x.name||''].join('|');if(!st.rows.has(key))st.rows.set(key,x);}
+    st.coverage.set(source,{label:data.results.length?data.results.length+' matching records on latest page':'No matching records on latest page',next:data.next});
+  }catch(e){if(st!==searchState)return;st.coverage.set(source,{label:e.message,next:cursor});}
+  redraw(st);
+}
+const extraSources=['ORCID','OpenAlex','Semantic Scholar','PatentsView','Wikidata','GitHub','Projects','Patents'];
+for(const name of ['Crossref','DBLP',...extraSources])add($('source'),'option',name);
+function sourceLink(parent,label,url){const a=add(parent,'a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;}
+$('search').onsubmit=e=>{e.preventDefault();const source=$('source').value;const list=source==='All professional sources'?['Web','LinkedIn','Instagram','Facebook','Crossref','DBLP',...extraSources]:source==='Academic'?['Academic','Crossref','DBLP','ORCID','OpenAlex','Semantic Scholar']:[source];searchState?.observer?.disconnect();const st=searchState={query:{name:$('name').value,aff:$('aff').value,depth:depth.value},rows:new Map(),coverage:new Map(list.map(s=>[s,{label:'Queued'}]))};$('status').textContent='Searching selected sources…';void Promise.allSettled(list.map(s=>runSource(st,s)));};
+clear.onclick=async()=>{if(!confirm('Clear all local search results and cached evidence?'))return;try{await request('/api/clear',{method:'POST'});clearPhotoCache();searchState?.observer?.disconnect();searchState=null;$('results').replaceChildren();$('status').textContent='Local session cleared.';}catch(e){$('status').textContent=e.message;}};
+const researchOptions=add(toolbar,'div','');researchOptions.className='research-controls';
+const modeLabel=add(researchOptions,'label','Research mode'),mode=add(modeLabel,'select','');for(const [value,label] of [['quick','Quick Search'],['deep','Deep Search'],['comprehensive','Comprehensive Search']])add(mode,'option',label).value=value;mode.value='deep';
+function limit(label,max){const wrap=add(researchOptions,'label',label),input=add(wrap,'input','');input.type='number';input.min=1;input.max=max;input.placeholder='Mode default';return input;}
+const budget=limit('Request budget',60),iterations=limit('Maximum iterations',8);
+const activity=add(toolbar,'details','');activity.className='coverage';activity.hidden=true;activity.open=true;
+const activitySummary=add(activity,'summary','Research activity'),progress=add(activity,'p','');progress.setAttribute('role','status');const log=add(activity,'div','');log.className='activity-log';
+const stop=add(activity,'button','Stop research');stop.disabled=true;
+async function postRun(path,args){return request(path+'?'+new URLSearchParams(args),{method:'POST'});}
+stop.onclick=async()=>{const st=searchState;if(!st?.id)return;stop.disabled=true;try{await postRun('/api/research/run',{id:st.id});if(st===searchState)progress.textContent='Stopping after active requests return…';}catch(e){progress.textContent=e.message;}};
+async function startResearch(input){
+  searchState?.observer?.disconnect();const st=searchState={query:{name:input.name,aff:input.aff||'',depth:depth.value},rows:new Map(),coverage:new Map(),snapshot:null};
+  $('results').replaceChildren();activity.hidden=false;log.replaceChildren();stop.disabled=true;progress.textContent='Starting local research…';
+  try{const {id}=await postRun('/api/research/start',{...st.query,mode:mode.value,budget:budget.value,iterations:iterations.value,...input});if(st!==searchState)return;st.id=id;stop.disabled=false;
+    for(;;){const state=await query('/api/research/run',{id});if(st!==searchState)return;st.snapshot=state;st.rows=new Map(state.rows.map(r=>[r.id,r]));st.coverage=new Map();
+      for(const task of state.tasks){const summary=st.coverage.get(task.source)||{states:{}};summary.states[task.state]=(summary.states[task.state]||0)+1;summary.label=Object.entries(summary.states).map(([label,n])=>n+' '+label).join(' · ');summary.pending=!!(summary.states.pending||summary.states.active||summary.states.retrying);st.coverage.set(task.source,summary);}
+      redraw(st);const sourced=Object.values(state.claims).flat(),multiple=sourced.filter(c=>c.status.startsWith('Multiple')).length;
+      activitySummary.textContent='Research activity · '+state.status;
+      progress.textContent='Iteration '+state.iteration+' / '+state.rounds+' · '+state.attempts+' / '+state.budget+' requests · '+state.rows.length+' source records · '+state.rows.filter(x=>x.documentEvidence).length+' documents · '+sourced.length+' claims ('+multiple+' reported by multiple domains)'+(state.reason?' · '+state.reason:'');
+      log.replaceChildren();for(const t of state.tasks){const line=add(log,'div','');add(line,'strong',t.source+' · '+t.state);add(line,'p',t.query+' · '+t.reason+(t.found==null?'':' · '+t.found+' returned, '+t.added+' new')+(t.error?' · '+t.error:''));if(t.from)sourceLink(line,'Follow-up evidence',t.from);}
+      if(state.status!=='running'){stop.disabled=true;break;}await new Promise(r=>setTimeout(r,900));if(st!==searchState)return;
+    }
+  }catch(e){if(st===searchState){stop.disabled=true;progress.textContent=e.message;}}
+}
+$('search').onsubmit=e=>{e.preventDefault();void startResearch({name:$('name').value,aff:$('aff').value,source:$('source').value});};
+const clearOld=clear.onclick;clear.onclick=async()=>{await clearOld();if(!searchState)activity.hidden=true;};
+catalogue.ontoggle=async()=>{if(!catalogue.open)return;try{const data=await request('/api/catalogue');registry.replaceChildren();const c=data.connectors;
+  add(registry,'p',(data.discovered??'Unknown')+' resources discovered · '+(data.excluded??'unknown')+' excluded · '+(data.unreviewed??'unknown')+' unreviewed');
+  add(registry,'p',c.implemented+' implemented · '+c.operational+' observed working · '+c.disabled+' missing credentials · '+c.failed+' observed failures');if(data.error)add(registry,'p',data.error);
+  for(const x of data.resources){sourceLink(registry,x.name,x.url);add(registry,'p',x.category+' · '+x.information+' · '+x.parameters+' · API: '+(x.api??'unknown')+' · '+x.authentication+' · '+x.status+' · '+x.rateLimits+' · '+x.automation);}
+}catch(e){registry.textContent=e.message;}};
+</script><style>
+.research-controls{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:12px 0}.activity-log{display:grid;gap:9px;max-height:285px;overflow-y:auto;margin-bottom:12px}.activity-log>div,.evidence-edge{border-left:2px solid #56b3cb;padding:6px 10px;background:#0a2336}.activity-log p{margin:4px 0;overflow-wrap:anywhere}.evidence-edge{margin:5px 0}
+#results{display:block;max-width:940px;margin:0 auto}.coverage{margin:0 0 22px;padding:12px 16px;border:1px solid #48738e;border-radius:10px;background:#0b2031}.coverage summary{font-size:.95rem}.coverage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-top:14px}.coverage-grid>div{background:#102c40;padding:12px;border-radius:6px}.coverage-grid p{margin:4px 0;font-size:.9rem}.profile-feed{display:flex;flex-direction:column;gap:24px}.profile{margin:0;padding:22px;border-color:#70d9f47a}.profile-head{display:flex;align-items:flex-start;gap:22px;padding-bottom:18px;border-bottom:1px solid #6de3ff58}.portrait{flex:0 0 114px}.portrait-frame{display:grid;place-items:center;overflow:hidden;width:114px;height:132px;border-radius:8px;border:1px solid #73d5ff;background:#163d4d;font-size:1.8rem;font-weight:800;color:#70f3e8}.portrait-frame img{display:block;width:100%;height:100%;object-fit:cover}.portrait-credit{font-size:.82rem;padding-top:6px}.profile-title{min-width:0}.profile-title h2{margin:5px 0;overflow-wrap:anywhere}.profile-title p{margin:6px 0}.profile-title .photo-status{font-size:.88rem;color:#a4bed2}.source-card{margin:10px 0;padding:14px;border:1px solid #284b63;border-radius:8px;background:#0b2030}.source-card h4{margin:0 0 4px}.source-card .excerpt{overflow-wrap:anywhere;white-space:pre-line}.source-card button,.profile>button{margin-top:10px}blockquote{margin:10px 0;border-left:2px solid #5fadc9;padding-left:12px;color:#cde5f3;overflow-wrap:anywhere}@media(max-width:480px){.profile{padding:15px}.profile-head{gap:14px}.portrait{flex-basis:80px}.portrait-frame{width:80px;height:100px}}
+[hidden]{display:none!important}
+</style></html>
+
