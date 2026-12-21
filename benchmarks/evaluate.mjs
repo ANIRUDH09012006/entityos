@@ -6,19 +6,19 @@ import { normalize } from '../research.mjs';
 import { groupClaims, newRun, executeRun } from '../frontier.mjs';
 
 const providers=['Crossref','DBLP','OpenAlex'];
-const makeRows=(entities)=>{
+const makeRows=(entities,seed=0)=>{
  const rows=[];
  for(let i=0;i<entities;i++){
   // Four distinct synthetic people share each displayed name. Their organizations
   // sometimes overlap, including 20% of groups with a deliberate same-name,
   // same-organization collision. Some records omit affiliation or abbreviate the name.
   const base='Synthetic Scholar '+String(Math.floor(i/4)).padStart(6,'0');
-  const nameGroup=Math.floor(i/4), slot=(nameGroup%5===0&&i%4===1)?0:i%4;
-  const org='Example Institute '+String((nameGroup*7+slot*13)%97);
+  const nameGroup=Math.floor(i/4), slot=((nameGroup+seed)%5===0&&i%4===1)?0:i%4;
+  const org='Example Institute '+String((nameGroup*7+slot*13+seed)%97);
   for(let j=0;j<3;j++){
-   const name=(j===2&&i%17===0)?'S Scholar '+String(Math.floor(i/4)).padStart(6,'0'):base;
-   const fields=(j===1&&i%7===0)||(j===2&&i%11===0)?[]:[{category:'Affiliations',text:org}];
-   if(j===2&&i%19===0)fields[0]={category:'Affiliations',text:'Example Institute alternate '+i};
+   const name=(j===2&&(i+seed)%17===0)?'S Scholar '+String(Math.floor(i/4)).padStart(6,'0'):base;
+   const fields=(j===1&&(i+seed)%7===0)||(j===2&&(i+seed)%11===0)?[]:[{category:'Affiliations',text:org}];
+   if(j===2&&(i+seed)%19===0)fields[0]={category:'Affiliations',text:'Example Institute alternate '+i};
    rows.push({id:i+':'+j,truth:i,name,provider:providers[j],url:'https://example.test/'+j+'/'+i,fields});
   }
  }
@@ -101,6 +101,13 @@ assert.equal(matching.affiliationLead.tp+matching.affiliationLead.fn,matching.po
 const positivePairDiagnostics = explainMisses(matchingRows);
 assert.equal(positivePairDiagnostics.correct, matching.affiliationLead.tp);
 assert.equal(Object.values(positivePairDiagnostics).reduce((a,b)=>a+b,0), matching.positivePairs);
+const secondSeed=97;
+const secondRows=makeRows(1000,secondSeed);
+const secondMatching=evaluateMatching(secondRows);
+const secondDiagnostics=explainMisses(secondRows);
+assert.equal(secondMatching.affiliationLead.tp+secondMatching.affiliationLead.fn,secondMatching.positivePairs);
+assert.equal(secondDiagnostics.correct,secondMatching.affiliationLead.tp);
+assert.equal(Object.values(secondDiagnostics).reduce((a,b)=>a+b,0),secondMatching.positivePairs);
 const small=claimFixture(1000);const claims=evaluateClaims(small,1000);
 const scalability=[];
 for(const n of [1000,10000,100000]){
@@ -113,7 +120,9 @@ for(const n of [1000,10000,100000]){
 const matchingTiming=measure(()=>evaluateMatching(matchingRows),5);
 const sequential=await mockRun(true),concurrent=await mockRun(false);
 assert.equal(sequential.calls,concurrent.calls);assert.equal(sequential.status,'complete');assert.equal(concurrent.status,'complete');
-const result={node:process.version,matching,positivePairDiagnostics,matchingTiming,claims,scalability,
+const result={node:process.version,matchingFixture:{seed:0,entities:1000},matching,positivePairDiagnostics,
+ secondSeedFixture:{seed:secondSeed,entities:1000,matching:secondMatching,positivePairDiagnostics:secondDiagnostics},
+ matchingTiming,claims,scalability,
  mockIO:{description:'20 ms injected search delay, same task count, one run each; local simulation only',sequential,concurrent,speedup:sequential.elapsedMs/concurrent.elapsedMs}};
 const output = process.argv[2] || new URL('./results.json',import.meta.url);
 writeFileSync(output,JSON.stringify(result,null,2)+'\n');

@@ -50,3 +50,15 @@ Each pair is assigned to its first applicable error category. To generate
 a new artifact without overwriting the tracked baseline, run
 `node --expose-gc benchmarks/evaluate.mjs outputs.json`. All 25 tests
 passed, including cancellation and malformed-provider response cases.
+
+### Second fixture perturbation
+
+The evaluator now also shifts its deterministic omission, abbreviation and
+same-institution patterns by seed 97 while keeping the original seed-0
+fixture intact. Node.js v24.22.3 produced 2,366 true links, 236 false links
+and 634 misses on the second 1,000-entity fixture, versus the original
+2,364/238/636. Its 634 misses comprise 118 name mismatches, 426 missing
+affiliations and 90 differing affiliations. This tests a second constructed
+pattern, not independent real-world labels. The fresh result is in the
+untracked local `entity-second-seed.json` run artifact. All 25 Node tests
+passed before the replay.
