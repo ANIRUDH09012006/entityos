@@ -28,3 +28,15 @@ A mock search function adds 20 ms of delay per request. The same eight requests 
 ## Tests and limitations
 
 The existing 20 Node.js tests passed. Tests use fixtures or mocked responses for external integrations. No live paid services, external profiles, or model inference were used. Optional embeddings, live source quality, real-world identity matching, and production latency remain unverified.
+
+## Cloud replay
+
+Node.js v24.22.3 reproduced 2,364 true positives, 238 false positives and
+636 false negatives for the affiliation lead matcher. The claim fixture
+reproduced 1,000 groups and 400 flagged entries from 200 conflicting entities.
+The eight-request mock comparison measured 2.64× in this run.
+
+All 22 tests passed with `node --test *.test.mjs`. The new frontier test
+observed three simultaneous workers and rounds 1 through 8 on synthetic
+provider responses. Separate checks exercise quick mode and early termination.
+Live provider coverage and Ollama planning and embeddings still need verification.
