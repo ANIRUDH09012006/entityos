@@ -55,3 +55,11 @@ A cloud smoke check with Ollama 0.40.25 ran extractive selection and
 embedding similarity on synthetic records. Both exercised real local model
 calls. This test establishes that the code path runs with these models.
 Live provider coverage and real-world identity accuracy need separate data.
+
+To check one permitted academic connector without retaining returned records,
+run `node scripts/smoke-provider.mjs Crossref` or
+`node scripts/smoke-provider.mjs DBLP`. The command prints only aggregated
+counts and status. Crossref returned ten attributed records in the
+public-author smoke test with shallow relevance-ranked pagination. The DBLP
+endpoint returned a non-JSON browser challenge from this cloud host, so
+that live check remains unavailable.

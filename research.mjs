@@ -3,7 +3,8 @@ const catalogueUrl='https://raw.githubusercontent.com/lockfale/OSINT-Framework/m
 export const providers={Crossref:{endpoint:'https://api.crossref.org/works',hosts:['crossref.org'],category:'Publications',auth:'Public',policy:'Public REST API; follows upstream rate limits'},DBLP:{endpoint:'https://dblp.org/search/author/api',hosts:['dblp.org'],category:'Academic authors',auth:'Public',policy:'Public author-search API'},Tavily:{endpoint:'https://api.tavily.com/search',hosts:['tavily.com'],category:'Indexed professional web',auth:'TAVILY_API_KEY',policy:'Indexed excerpts; provider quota applies'}};
 const caches=new Map(), pending=new Map(), last=new Map();let generation=0;
 export function clearResearch(){generation++;caches.clear();pending.clear();}
-async function getJson(url,options={}){const r=await fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(14000)});if(!r.ok){const e=new Error(`HTTP ${r.status}`);e.status=r.status;throw e;}return r.json();}
+async function getJson(url,options={}){const r=await fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(14000)});if(!r.ok){const e=new Error(`HTTP ${r.status}`);e.status=r.status;throw e;}try { return await r.json(); }
+  catch (cause) { throw new Error('Provider returned a non-JSON response', {cause}); }}
 async function cached(id,tag,fn){const key=JSON.stringify([id,tag]);const hit=caches.get(key);if(hit&&Date.now()-hit.at<300000)return hit.value;if(pending.has(key))return pending.get(key);const now=Date.now(),slot=Math.max(now,(last.get(id)||0)+1000);if(slot-now>5000)throw new Error('Local rate limit; retry shortly');last.set(id,slot);const version=generation;
   const task=(async()=>{if(slot>now)await new Promise(r=>setTimeout(r,slot-now));const value=await fn();if(version===generation){caches.set(key,{at:Date.now(),value});while(caches.size>100)caches.delete(caches.keys().next().value);}return value;})();pending.set(key,task);try{return await task;}finally{if(pending.get(key)===task)pending.delete(key);}}
 export const normalize=s=>String(s??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -20,7 +21,22 @@ export function dblpRows(hits,{name,aff}){return hits.flatMap(({info:a})=>{const
 export async function searchProvider(id,args){return cached(id,args,async()=>{
   if(Object.hasOwn(additional,id))return queryAdditional(id,args,{getJson,record,readable,normalize,tokenMatch,orcidId});
   const u=new URL(providers[id].endpoint);let results,next=null;
-  if(id==='Crossref'){u.search=new URLSearchParams({'query.author':args.name,...(args.focus?{'query.bibliographic':args.focus}:{}),rows:args.depth,cursor:args.cursor||'*',select:'DOI,title,author,published'});const m=(await getJson(u)).message;results=crossrefRows(m.items,args);if(m.items.length===args.depth)next=m['next-cursor']||null;}
+  if(id==='Crossref'){
+    const offsetToken = /^offset:(\d{1,4})$/.exec(args.cursor || '');
+    const offset = offsetToken ? Number(offsetToken[1]) : 0;
+    const cursor = args.cursor && !offsetToken ? args.cursor : null;
+    if (!cursor && offset >= 1000) return {results: [], next: null};
+    u.search=new URLSearchParams({
+      'query.author':args.name, ...(args.focus?{'query.bibliographic':args.focus}:{}),
+      rows:args.depth, ...(cursor ? {cursor} : {offset}), select:'DOI,title,author,published',
+    });
+    const message=(await getJson(u)).message;
+    results=crossrefRows(message.items,args);
+    if(message.items.length===args.depth){
+      if (cursor) next=message['next-cursor']||null;
+      else if (offset+args.depth<Math.min(1000,Number(message['total-results']))) next='offset:'+(offset+args.depth);
+    }
+  }
   if(id==='DBLP'){const offset=Math.max(0,Number(args.cursor)||0);u.search=new URLSearchParams({q:args.name,h:args.depth,f:offset,format:'json'});const h=(await getJson(u)).result.hits;results=dblpRows(h.hit||[],args);if(offset+Number(h['@sent'])<Number(h['@total']))next=String(offset+Number(h['@sent']));}
   return {results,next};
 });}
