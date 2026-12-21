@@ -40,3 +40,13 @@ All 22 tests passed with `node --test *.test.mjs`. The new frontier test
 observed three simultaneous workers and rounds 1 through 8 on synthetic
 provider responses. Separate checks exercise quick mode and early termination.
 Live provider coverage and Ollama planning and embeddings still need verification.
+
+### Candidate error analysis
+
+The original 3,000 positive pairs include 2,364 matched pairs and 636
+misses. The missed pairs break down into 118 normalized-name mismatches,
+427 missing-affiliation pairs and 91 pairs with different affiliations.
+Each pair is assigned to its first applicable error category. To generate
+a new artifact without overwriting the tracked baseline, run
+`node --expose-gc benchmarks/evaluate.mjs outputs.json`. All 25 tests
+passed, including cancellation and malformed-provider response cases.

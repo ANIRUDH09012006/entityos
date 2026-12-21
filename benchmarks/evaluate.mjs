@@ -28,6 +28,27 @@ function metrics(tp,fp,fn){
  const precision=tp/(tp+fp)||0,recall=tp/(tp+fn)||0;
  return {tp,fp,fn,precision,recall,f1:2*precision*recall/(precision+recall)||0};
 }
+function explainMisses(rows) {
+ const entities = Map.groupBy(rows, row => row.truth);
+ const positivePairs = {correct: 0, normalizedNameMismatch: 0, missingAffiliation: 0,
+   unsharedAffiliation: 0, other: 0};
+ for (const group of entities.values()) {
+  for (let a = 0; a < group.length; a++) {
+   for (let b = a + 1; b < group.length; b++) {
+    const [left, right] = [group[a], group[b]];
+    if (matchLead(left, right)) positivePairs.correct++;
+    else if (normalize(left.name) !== normalize(right.name)) positivePairs.normalizedNameMismatch++;
+    else if (![left, right].every(row => row.fields.some(field => field.category === 'Affiliations')))
+     positivePairs.missingAffiliation++;
+    else if (!left.fields.some(l => right.fields.some(r =>
+     l.category === 'Affiliations' && r.category === 'Affiliations' && normalize(l.text) === normalize(r.text))))
+     positivePairs.unsharedAffiliation++;
+    else positivePairs.other++;
+   }
+  }
+ }
+ return positivePairs;
+}
 function evaluateMatching(rows){
  const byName=new Map();for(const r of rows){const key=normalize(r.name);if(!byName.has(key))byName.set(key,[]);byName.get(key).push(r);}
  let tp=0,fp=0,baselineTP=0,baselineFP=0,comparisons=0;
@@ -77,6 +98,9 @@ async function mockRun(serial){
 const matchingRows=makeRows(1000);
 const matching=evaluateMatching(matchingRows);
 assert.equal(matching.affiliationLead.tp+matching.affiliationLead.fn,matching.positivePairs);
+const positivePairDiagnostics = explainMisses(matchingRows);
+assert.equal(positivePairDiagnostics.correct, matching.affiliationLead.tp);
+assert.equal(Object.values(positivePairDiagnostics).reduce((a,b)=>a+b,0), matching.positivePairs);
 const small=claimFixture(1000);const claims=evaluateClaims(small,1000);
 const scalability=[];
 for(const n of [1000,10000,100000]){
@@ -89,7 +113,8 @@ for(const n of [1000,10000,100000]){
 const matchingTiming=measure(()=>evaluateMatching(matchingRows),5);
 const sequential=await mockRun(true),concurrent=await mockRun(false);
 assert.equal(sequential.calls,concurrent.calls);assert.equal(sequential.status,'complete');assert.equal(concurrent.status,'complete');
-const result={node:process.version,matching,matchingTiming,claims,scalability,
+const result={node:process.version,matching,positivePairDiagnostics,matchingTiming,claims,scalability,
  mockIO:{description:'20 ms injected search delay, same task count, one run each; local simulation only',sequential,concurrent,speedup:sequential.elapsedMs/concurrent.elapsedMs}};
-writeFileSync(new URL('./results.json',import.meta.url),JSON.stringify(result,null,2)+'\n');
+const output = process.argv[2] || new URL('./results.json',import.meta.url);
+writeFileSync(output,JSON.stringify(result,null,2)+'\n');
 console.log(JSON.stringify(result,null,2));

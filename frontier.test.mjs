@@ -49,3 +49,26 @@ test('empty results and quick mode stop after one round', async () => {
   assert.equal(quick.attempts, 1);
   assert.equal(quick.reason, 'Iteration limit reached');
 });
+
+test('cancelled in-flight research does not register late results', async () => {
+  const run = newRun({name: target, mode: 'quick', source: 'Crossref'});
+  await executeRun(run, {...hooks, register: () => assert.fail('late result was ingested'),
+    search: async () => {
+      run.cancelled = true;
+      await setImmediate();
+      return {results: [{id: 'late', url: 'https://example.test/late', name: target}]};
+    }});
+  assert.equal(run.status, 'cancelled');
+  assert.equal(run.rows.size, 0);
+});
+
+test('malformed provider responses leave other source results intact', async () => {
+  const run = newRun({name: target, mode: 'deep', iterations: 1});
+  await executeRun(run, {...hooks, search: async source => {
+    if (source === 'Crossref') return {results: null};
+    return {results: [{id: source, url: 'https://example.test/' + source, name: target, provider: source}]};
+  }});
+  assert.equal(run.status, 'complete');
+  assert.equal(run.tasks.find(task => task.source === 'Crossref').state, 'failed');
+  assert.ok(run.rows.size > 0);
+});
