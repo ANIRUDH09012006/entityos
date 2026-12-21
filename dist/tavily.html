@@ -42,6 +42,27 @@ function profileCard(st,rows){
   const photoNotice=add(title,'p','Photo will be checked when this card is in view.');photoNotice.className='photo-status';
   const claimRows=st.snapshot?.claims?.[candidateKey(lead)]||[];
   if(claimRows.length){const panel=add(article,'details','');add(panel,'summary',claimRows.length+' sourced claims');for(const c of claimRows){const line=add(panel,'details','');add(line,'summary',c.category+' · '+c.text+(c.year?' ('+c.year+')':'')+' · '+c.status);for(const e of c.support){const support=add(line,'p','');sourceLink(support,e.provider+' source',e.url);add(support,'small',' · '+new Date(e.retrievedAt).toLocaleString()+' · '+e.excerpt);}}}
+  if(claimRows.length && st.snapshot?.status==='complete'){
+    const summary=add(article,'section','');
+    const button=add(summary,'button','Summarize candidate evidence');
+    const output=add(summary,'div','');output.setAttribute('aria-live','polite');
+    button.onclick=async()=>{
+      button.disabled=true;output.textContent='Selecting sourced excerpts…';
+      try{
+        const result=await postRun('/api/research/summary',{id:st.id,candidate:candidateKey(lead)});
+        output.replaceChildren();
+        add(output,'p',result.status==='ready'?'Ollama-selected excerpts':
+          result.status==='unavailable'?'Ollama unavailable. Showing the first sourced excerpts.':
+          'Showing the first sourced excerpts.');
+        const list=add(output,'ul','');
+        for(const claim of result.claims){
+          const item=add(list,'li',claim.text+(claim.year?' ('+claim.year+')':'')+' · '+claim.status+' ');
+          for(const support of claim.support)sourceLink(item,support.provider+' source ',support.url);
+        }
+      }catch(error){output.textContent=error.message;}
+      finally{button.disabled=false;}
+    };
+  }
   const edges=rows.flatMap(r=>(r.relationships||[]).map(e=>({...e,url:r.url}))).filter((e,i,a)=>a.findIndex(x=>x.name===e.name&&x.url===e.url)===i);
   if(edges.length){const graph=add(article,'details','');add(graph,'summary','Professional evidence graph · '+edges.length+' documented links');add(graph,'p',name).className='tag';for(const e of edges){const branch=add(graph,'div','');branch.className='evidence-edge';add(branch,'strong',e.name);add(branch,'small',' · co-authorship recorded in ');sourceLink(branch,e.work,e.url);}add(graph,'p','Links are tied to publication records. Co-author names are not merged or searched recursively.');}
   if(st.snapshot){const follow=add(article,'div','');follow.className='research-controls';for(const topic of ['Publications','Projects','Patents']){const b=add(follow,'button','Research '+topic.toLowerCase());b.onclick=()=>startResearch({name:lead.name||st.query.name,aff:st.query.aff,anchor:lead.id,section:topic,source:'All professional sources',mode:'deep'});}}

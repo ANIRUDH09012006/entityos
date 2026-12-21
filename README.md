@@ -40,3 +40,18 @@ node --expose-gc benchmarks/evaluate.mjs
 ```
 
 The benchmark writes `benchmarks/results.json`. See [benchmark methodology and results](benchmarks/REPORT.md) and [CV pointers](CV_POINTERS.md). All benchmark records are synthetic. Timings depend on the machine and runtime. Live provider availability, search coverage and optional Ollama inference were not evaluated.
+
+### Summarize candidate evidence with Ollama
+
+Set `ENTITYOS_OLLAMA_MODEL=qwen2.5:0.5b` and
+`ENTITYOS_EMBED_MODEL=all-minilm` after installing the models in a local
+Ollama service. Once an iterative run completes, **Summarize candidate
+evidence** selects excerpts for that candidate. Ollama returns only the
+indices of existing claims. Each displayed excerpt keeps its source
+links and evidence status. If Ollama is unavailable, the view shows the
+first available excerpts and labels the fallback.
+
+A cloud smoke check with Ollama 0.40.25 ran extractive selection and
+embedding similarity on synthetic records. Both exercised real local model
+calls. This test establishes that the code path runs with these models.
+Live provider coverage and real-world identity accuracy need separate data.

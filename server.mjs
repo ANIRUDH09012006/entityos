@@ -9,6 +9,7 @@ import {compareCandidates} from './matching.mjs';
 import {documentTarget,retrieveDocument} from './documents.mjs';
 import {webSources,searchWeb,clearWeb} from './web-search.mjs';
 import {newRun,publicRun,executeRun} from './frontier.mjs';
+import {selectClaims} from './synthesis.mjs';
 const key=process.env.TAVILY_API_KEY?.trim();
 if(!key)console.warn('Tavily is disabled: TAVILY_API_KEY is not set. Academic connectors remain available.');
 const host='127.0.0.1',port=Number(process.env.ENTITYOS_PORT||4173);
@@ -39,6 +40,17 @@ export async function handleRequest(req,res){
     const run=runs.get(u.searchParams.get('id'));if(!run)return json(404,{error:'Research run not found.'});
     if(localWrite){run.cancelled=true;return json(202,{status:'stopping'});}
     if(req.method==='GET')return json(200,publicRun(run));
+  }
+  if(localWrite && u.pathname === '/api/research/summary'){
+    const run = runs.get(u.searchParams.get('id'));
+    const candidateKey = u.searchParams.get('candidate') || '';
+    if (!run || run.status !== 'complete') return json(404, {error:'No completed research run.'});
+    const claims = publicRun(run).claims;
+    if (!Object.hasOwn(claims, candidateKey)) return json(404, {error:'Candidate evidence not found.'});
+    const generation = session;
+    const selected = await selectClaims(claims[candidateKey]);
+    if (generation !== session || !runs.has(run.id)) return json(404, {error:'Research session ended.'});
+    return json(200, selected);
   }
   if(req.method!=='GET')return json(405,{error:'Method not allowed.'});
   if(u.pathname==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(await readFile(new URL('./dist/tavily.html',import.meta.url)));}
