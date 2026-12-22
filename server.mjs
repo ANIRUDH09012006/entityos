@@ -9,6 +9,9 @@ import {compareCandidates} from './matching.mjs';
 import {documentTarget,retrieveDocument} from './documents.mjs';
 import {webSources,searchWeb,clearWeb} from './web-search.mjs';
 import {newRun,publicRun,executeRun} from './frontier.mjs';
+import {SourceEngine} from './source-engine.mjs';
+import {synthesizeReport} from './ai-report.mjs';
+const sourceEngine=new SourceEngine();
 const key=process.env.TAVILY_API_KEY?.trim();
 if(!key)console.warn('Tavily is disabled: TAVILY_API_KEY is not set. Academic connectors remain available.');
 const host='127.0.0.1',port=Number(process.env.ENTITYOS_PORT||4173);
@@ -47,6 +50,13 @@ export async function handleRequest(req,res){
     try{return json(200,{...await loadCatalogueReport(),connectors});}catch(e){return json(200,{resources:[],discovered:null,excluded:null,unreviewed:null,connectors,error:'Catalogue unavailable: '+e.message});}
   }
   if(u.pathname==='/api/sources')return json(200,{connectors:Object.entries(additional).map(([id,x])=>({id,auth:x.auth})),embedding:!!process.env.ENTITYOS_EMBED_MODEL});
+  if(u.pathname==='/api/source-coverage')return json(200,await sourceEngine.coverage());
+  if(u.pathname==='/api/report'){
+    const candidate=candidates.get(u.searchParams.get('id'));
+    if(!candidate)return json(404,{error:'Run the search again to refresh this result.'});
+    const evidence=[candidate,...[...candidates.values()].filter(row=>row.associationKey&&row.associationKey===candidate.associationKey).slice(0,100)];
+    return json(200,await synthesizeReport(evidence));
+  }
   if(['/api/photo','/api/document','/api/matches'].includes(u.pathname)){
     const candidate=candidates.get(u.searchParams.get('id'));
     if(!candidate)return json(404,{error:'Run the search again to refresh this result.'});
