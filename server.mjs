@@ -7,7 +7,7 @@ import {searchProvider,loadCatalogueReport,clearResearch,normalize} from './rese
 import {additional} from './additional.mjs';
 import {compareCandidates} from './matching.mjs';
 import {documentTarget,retrieveDocument} from './documents.mjs';
-import {webSources,searchWeb,clearWeb} from './web-search.mjs';
+import {webSources,searchWeb,clearWeb,frameworkHosts} from './web-search.mjs';
 import {newRun,publicRun,executeRun} from './frontier.mjs';
 import {SourceEngine} from './source-engine.mjs';
 import {synthesizeReport} from './ai-report.mjs';
@@ -50,7 +50,11 @@ export async function handleRequest(req,res){
     try{return json(200,{...await loadCatalogueReport(),connectors});}catch(e){return json(200,{resources:[],discovered:null,excluded:null,unreviewed:null,connectors,error:'Catalogue unavailable: '+e.message});}
   }
   if(u.pathname==='/api/sources')return json(200,{connectors:Object.entries(additional).map(([id,x])=>({id,auth:x.auth})),embedding:!!process.env.ENTITYOS_EMBED_MODEL});
-  if(u.pathname==='/api/source-coverage')return json(200,await sourceEngine.coverage());
+  if(u.pathname==='/api/source-coverage'){const coverage=await sourceEngine.coverage();const framework=await frameworkHosts();return json(200,{...coverage,selectedHosts:framework.hosts.length});}
+  if(u.pathname==='/api/framework-sources'){
+    const selected=await frameworkHosts();
+    return json(200,{discovered:selected.registry.resources.length,selectedHosts:selected.hosts.length,hosts:selected.hosts});
+  }
   if(u.pathname==='/api/report'){
     const candidate=candidates.get(u.searchParams.get('id'));
     if(!candidate)return json(404,{error:'Run the search again to refresh this result.'});
@@ -91,7 +95,7 @@ export async function handleRequest(req,res){
   catch(e){return json(e.disabled?503:502,{error:source+' unavailable: '+e.message});}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  const server=createServer((req,res)=>{void handleRequest(req,res).catch(()=>{if(!res.headersSent)res.writeHead(500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'Local request failed.'}));});});
+  const server=createServer((req,res)=>{void handleRequest(req,res).catch(error=>{console.error(error?.stack||error);if(!res.headersSent)res.writeHead(500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'Local request failed.'}));});});
   server.listen(port,host,()=>console.log(`EntityOS: http://${host}:${port}`));
 }
 

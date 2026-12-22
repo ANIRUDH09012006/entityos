@@ -27,10 +27,13 @@
 - **Resources offering free APIs:** 312
 - **Resources requiring local installation:** 240
 - **Inactive resources:** 0
-- **Eligible integration candidates:** 287
-- **Successfully integrated resources:** 171
-- **Remaining integration candidates:** 737
-- **Integration coverage percentage:** 15.63
+- **Eligible integration candidates:** 246
+- **Successfully integrated resources:** 127
+- **Remaining integration candidates:** 645
+- **Integration coverage percentage:** 11.61
+- **India-profile relevant sources:** 772
+- **Free and usable for India profiles:** 772
+- **Paid-only sources excluded:** 27
 
 ## Source disposition
 

@@ -4,7 +4,7 @@ import {searchQuery,webSources} from './web-search.mjs';
 import {directProfileLink} from './additional.mjs';
 
 export const modes={quick:{rounds:1,budget:5},deep:{rounds:3,budget:16},comprehensive:{rounds:5,budget:30}};
-const primary=['Web','Crossref','DBLP','OpenAlex','Wikidata'];
+const primary=['Web','Framework','Crossref','DBLP','OpenAlex','Wikidata'];
 const wider=['LinkedIn','Semantic Scholar','ORCID','GitHub','Projects','Patents','PatentsView','Instagram','Facebook'];
 const trustedCategories=new Set(['Affiliations','Publications','Patents','Projects & skills','Education','Organizations & collaborations']);
 const safeContext=s=>typeof s==='string'&&s.length>=5&&s.length<=160&&!/[\r\n@<>]/.test(s)&&!/(?:https?:|\b(?:address|password|phone number|tracking|home address|private email)\b)/i.test(s);

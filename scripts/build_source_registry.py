@@ -109,7 +109,28 @@ def classify(path, node):
     else:
         local_install_status = "unverified"
 
-    if any(term in text for term in SENSITIVE_TERMS):
+    india_terms = (
+        "india", "indian", "iit", "iim", "naukri", "internshala",
+        "linkedin", "github", "gitlab", "orcid", "crossref", "dblp",
+        "openalex", "semanticscholar", "wikidata", "wikipedia",
+        "professional", "company", "organization", "business",
+        "employee", "executive", "resume", "curriculum",
+        "academic", "research", "publication", "patent", "conference",
+        "social", "profile", "people", "username", "job", "career",
+        "news", "government", "public", "institution", "university",
+        "college", "school", "directory",
+    )
+    irrelevant_terms = (
+        "malware", "dark web", "tor ", "ransom", "breach",
+        "password", "dork", "tracking", "ip address", "network",
+        "credit card", "cryptocurrency", "phone number",
+        "address lookup", "reverse lookup", "people search",
+        "data broker", "private", "location history",
+    )
+
+    if pricing_class == "paid-only":
+        excluded = "excluded-paid-only"
+    elif any(term in text for term in SENSITIVE_TERMS):
         excluded = "excluded-sensitive-or-invasive"
     elif node.get("googleDork"):
         excluded = "excluded-google-dork"
@@ -117,17 +138,30 @@ def classify(path, node):
         excluded = "excluded-deprecated"
     elif host == "" and not url.startswith("http"):
         excluded = "excluded-not-a-web-resource"
+    elif any(term in text for term in irrelevant_terms):
+        excluded = "excluded-not-useful-for-indian-profiles"
     else:
         excluded = ""
 
-    if host in INTEGRATED_HOSTS:
+    relevant = "not-relevant" if excluded else "relevant"
+    if pricing_class == "paid-only":
+        use_status = "excluded-paid"
+    elif excluded:
+        use_status = "excluded"
+    else:
+        use_status = "eligible"
+
+    if host in INTEGRATED_HOSTS and use_status == "eligible":
         integration_status = "integrated"
         test_status = "passing"
-    elif excluded:
+    elif use_status == "excluded" or use_status == "excluded-paid":
         integration_status = "excluded"
         test_status = "not-applicable"
-    elif api_available == "yes" or local_install_status == "yes":
+    elif use_status == "eligible" and (api_available == "yes" or local_install_status == "yes"):
         integration_status = "eligible-candidate"
+        test_status = "not-tested"
+    elif use_status == "eligible":
+        integration_status = "unverified-candidate"
         test_status = "not-tested"
     elif pricing_class == "paid-only":
         integration_status = "excluded"
@@ -172,6 +206,8 @@ def classify(path, node):
         "test_status": test_status,
         "excluded": excluded,
         "entity_types": "; ".join(sorted(set(entity_types))),
+        "india_profile_relevance": relevant,
+        "use_status": use_status,
     }
 
 
@@ -221,6 +257,8 @@ while stack:
         "reason_for_exclusion": cls["excluded"] or "",
         "last_verification_date": TODAY,
         "verification_status": "unverified",
+        "india_profile_relevance": cls["india_profile_relevance"],
+        "use_status": cls["use_status"],
     })
 
 deduplicated_resources = {}
@@ -243,6 +281,9 @@ registry_summary = {
     "integrated": sum(r["integration_status"] == "integrated" for r in unique_resources),
     "remainingCandidates": sum(r["integration_status"] in ("eligible-candidate", "unverified-candidate") for r in unique_resources),
     "coveragePercentage": round(100 * sum(r["integration_status"] == "integrated" for r in unique_resources) / max(1, len(unique_resources)), 2),
+    "indiaProfileRelevant": sum(r["india_profile_relevance"] == "relevant" for r in unique_resources),
+    "freeUsableForIndiaProfiles": sum(r["use_status"] == "eligible" for r in unique_resources),
+    "paidOnlyExcluded": sum(r["pricing"] == "paid-only" for r in unique_resources),
 }
 
 registry = {
@@ -287,7 +328,9 @@ CREATE TABLE sources (
     test_status TEXT,
     reason_for_exclusion TEXT,
     last_verification_date TEXT,
-    verification_status TEXT
+    verification_status TEXT,
+    india_profile_relevance TEXT,
+    use_status TEXT
 )""")
 db.execute("CREATE INDEX idx_sources_url ON sources(url)")
 db.execute("CREATE INDEX idx_sources_integration ON sources(integration_status)")
@@ -332,6 +375,9 @@ summary = [
     ("Successfully integrated resources", sum(r["integration_status"] == "integrated" for r in unique), "Adapters implemented and test-covered"),
     ("Remaining integration candidates", sum(r["integration_status"] in ("eligible-candidate", "unverified-candidate") for r in unique), "Not yet integrated"),
     ("Integration coverage percentage", round(100 * sum(r["integration_status"] == "integrated" for r in unique) / max(1, len(unique)), 2), "Integrated unique resources / unique resources"),
+    ("India-profile relevant sources", sum(r["india_profile_relevance"] == "relevant" for r in unique), "Heuristic source-category relevance; verify source-by-source"),
+    ("Free and usable for India profiles", sum(r["use_status"] == "eligible" for r in unique), "Non-paid and not explicitly sensitive/invasive"),
+    ("Paid-only sources excluded", sum(r["pricing"] == "paid-only" for r in unique), "Explicitly paid-only framework metadata"),
 ]
 for row in summary:
     ws.append(row)

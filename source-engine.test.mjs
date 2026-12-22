@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {normalizeEvidence,SourceEngine} from './source-engine.mjs';
 import {deterministicReport,validateReport} from './ai-report.mjs';
+import {frameworkHosts,searchQuery} from './web-search.mjs';
 
 test('source engine normalizes evidence and isolates source failures',async()=>{
   const engine=new SourceEngine({timeoutMs:20,retries:0});
@@ -26,4 +27,12 @@ test('deterministic report preserves citations and never invents identity merges
   assert.equal(report.summary.includes('no identity merge'),true);
   assert.equal(validateReport({summary:'Summary',verifiedFacts:['Fact'],unverifiedClaims:[],conflicts:[],missingInformation:[],citations:['https://doi.org/10.1/test']},evidence).citations.length,1);
   assert.equal(validateReport({summary:42},evidence),null);
+});
+
+test('framework selection excludes paid sources and builds an India-profile query',async()=>{
+  const selected=await frameworkHosts();
+  assert.ok(selected.hosts.length>0);
+  assert.ok(selected.hosts.every(item=>item.host&&!/\.(onion)$/i.test(item.host)));
+  assert.match(searchQuery('Framework',{name:'Anirudh',aff:'India'}),/India|Anirudh/);
+  assert.ok(selected.registry.resources.some(resource=>resource.pricing==='paid-only'));
 });
