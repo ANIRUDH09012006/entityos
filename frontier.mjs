@@ -86,7 +86,7 @@ export async function executeRun(run,{search,register,document,prioritize=planPr
             if(t.documentId){const row=[...run.rows.values()].find(r=>r.id===t.documentId);const d=await document(row);if(!run.cancelled){row.documentEvidence=d;t.state='done';t.found=1;t.added=d.excerpts.length;}break;}
             const data=await search(t.source,{name:t.name,aff:t.aff,focus:t.focus,depth:run.depth,cursor:t.cursor,handle:t.handle});if(run.cancelled){t.state='cancelled';break;}
             let count=0;for(const row of data.results){const key=articleKey(row);if(run.rows.has(key))continue;const stored=register(row);if(!stored)continue;run.rows.set(key,stored);discovered.push(stored);count++;}
-            t.state='done';t.found=data.results.length;t.added=count;
+            t.state='done';t.found=data.results.length;t.added=count;if(data.sourceCoverage)t.sourceCoverage=data.sourceCoverage;
             if(data.next!=null&&run.mode==='comprehensive'&&(t.page||0)<1)pages.push({...t,cursor:data.next,page:1,reason:'Next source page'});
             break;
           }catch(e){t.error=e.message;t.state=e.disabled?'disabled':'failed';if(!(e.status===429||e.status>=500)||e.disabled||tryNo||run.attempts>=run.budget)break;t.state='retrying';await pause(1200);}

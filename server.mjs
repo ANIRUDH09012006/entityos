@@ -91,7 +91,7 @@ export async function handleRequest(req,res){
   const depth=Number(u.searchParams.get('depth')||20),cursor=u.searchParams.get('cursor');
   if(!normalize(name)||name.length>100||aff.length>100||!sources.includes(source)||![10,20,40].includes(depth)||cursor?.length>1500)return json(400,{error:'Invalid search parameters.'});
   const generation=session;
-  try{const data=await lookup(source,{name,aff,depth,cursor});return json(200,{results:data.results.map(x=>remember(x,generation)).filter(Boolean),next:data.next});}
+  try{const data=await lookup(source,{name,aff,depth,cursor});return json(200,{results:data.results.map(x=>remember(x,generation)).filter(Boolean),next:data.next,...(data.sourceCoverage?{sourceCoverage:data.sourceCoverage}:{})});}
   catch(e){return json(e.disabled?503:502,{error:source+' unavailable: '+e.message});}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

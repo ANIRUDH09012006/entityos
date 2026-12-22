@@ -35,6 +35,8 @@ The repository includes the complete OSINT Framework URL-bearing registry:
 
 The registry must never be read as authorization to automate a source. Missing or unverified metadata is preserved as `unverified`.
 
+The Framework search uses a focused set of non-paid professional, academic, business, and patent source domains from the registry. It submits every selected domain to the search provider in bounded batches and reports the number of domains submitted versus domains that actually returned matches. This is indexed search, not a crawl of every website; direct retrieval is only used through existing permitted source connectors.
+
 ## Architecture
 
 1. User query

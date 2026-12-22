@@ -60,6 +60,7 @@ def classify(path, node):
     text = " ".join(path + [str(node.get("name", ""))]).lower()
     url = str(node.get("url", "")).strip()
     host = host_for(url)
+    categories = [part.strip().lower() for part in path]
     pricing = node.get("pricing")
     registration = node.get("registration")
     local_install = node.get("localInstall")
@@ -109,17 +110,19 @@ def classify(path, node):
     else:
         local_install_status = "unverified"
 
-    india_terms = (
-        "india", "indian", "iit", "iim", "naukri", "internshala",
-        "linkedin", "github", "gitlab", "orcid", "crossref", "dblp",
-        "openalex", "semanticscholar", "wikidata", "wikipedia",
-        "professional", "company", "organization", "business",
-        "employee", "executive", "resume", "curriculum",
-        "academic", "research", "publication", "patent", "conference",
-        "social", "profile", "people", "username", "job", "career",
-        "news", "government", "public", "institution", "university",
-        "college", "school", "directory",
-    )
+    profile_categories = {
+        ("business records", "company profiles"),
+        ("business records", "employee profiles & resumes"),
+        ("business records", "annual reports"),
+        ("search engines", "academic"),
+        ("social networks", "linkedin"),
+        ("public records", "patent records"),
+    }
+    known_professional_hosts = {
+        "crossref.org", "dblp.org", "orcid.org", "openalex.org",
+        "semanticscholar.org", "github.com", "gitlab.com", "wikidata.org",
+        "arxiv.org", "patentsview.org", "scholar.google.com",
+    }
     irrelevant_terms = (
         "malware", "dark web", "tor ", "ransom", "breach",
         "password", "dork", "tracking", "ip address", "network",
@@ -143,18 +146,22 @@ def classify(path, node):
     else:
         excluded = ""
 
-    relevant = "not-relevant" if excluded else "relevant"
+    category_path = tuple(categories[-2:])
+    profile_relevant = category_path in profile_categories or host in known_professional_hosts
+    relevant = "relevant" if profile_relevant and not excluded else "not-relevant"
     if pricing_class == "paid-only":
         use_status = "excluded-paid"
     elif excluded:
         use_status = "excluded"
+    elif not profile_relevant:
+        use_status = "excluded-not-profile-source"
     else:
         use_status = "eligible"
 
     if host in INTEGRATED_HOSTS and use_status == "eligible":
         integration_status = "integrated"
         test_status = "passing"
-    elif use_status == "excluded" or use_status == "excluded-paid":
+    elif use_status.startswith("excluded"):
         integration_status = "excluded"
         test_status = "not-applicable"
     elif use_status == "eligible" and (api_available == "yes" or local_install_status == "yes"):
@@ -267,6 +274,28 @@ for resource in resources:
     deduplicated_resources.setdefault(canonical, resource)
 unique_resources = list(deduplicated_resources.values())
 
+profile_categories = {
+    "Business Records / Company Profiles",
+    "Business Records / Employee Profiles & Resumes",
+    "Business Records / Annual Reports",
+    "Search Engines / Academic",
+    "Social Networks / LinkedIn",
+    "Public Records / Patent Records",
+}
+professional_hosts = {
+    "crossref.org", "dblp.org", "orcid.org", "openalex.org",
+    "semanticscholar.org", "github.com", "gitlab.com", "wikidata.org",
+    "arxiv.org", "patentsview.org", "scholar.google.com",
+}
+framework_search_domains = set()
+for resource in unique_resources:
+    if resource["use_status"] != "eligible" or resource["india_profile_relevance"] != "relevant":
+        continue
+    category = " / ".join(resource["category_hierarchy"].split(" / ")[1:3])
+    host = host_for(resource["url"])
+    if host and (category in profile_categories or host in professional_hosts):
+        framework_search_domains.add(host)
+
 registry_summary = {
     "discovered": len(resources),
     "unique": len(unique_resources),
@@ -282,8 +311,9 @@ registry_summary = {
     "remainingCandidates": sum(r["integration_status"] in ("eligible-candidate", "unverified-candidate") for r in unique_resources),
     "coveragePercentage": round(100 * sum(r["integration_status"] == "integrated" for r in unique_resources) / max(1, len(unique_resources)), 2),
     "indiaProfileRelevant": sum(r["india_profile_relevance"] == "relevant" for r in unique_resources),
-    "freeUsableForIndiaProfiles": sum(r["use_status"] == "eligible" for r in unique_resources),
+    "notMarkedPaidIndiaProfileSources": sum(r["use_status"] == "eligible" for r in unique_resources),
     "paidOnlyExcluded": sum(r["pricing"] == "paid-only" for r in unique_resources),
+    "frameworkSearchDomains": len(framework_search_domains),
 }
 
 registry = {
@@ -376,7 +406,7 @@ summary = [
     ("Remaining integration candidates", sum(r["integration_status"] in ("eligible-candidate", "unverified-candidate") for r in unique), "Not yet integrated"),
     ("Integration coverage percentage", round(100 * sum(r["integration_status"] == "integrated" for r in unique) / max(1, len(unique)), 2), "Integrated unique resources / unique resources"),
     ("India-profile relevant sources", sum(r["india_profile_relevance"] == "relevant" for r in unique), "Heuristic source-category relevance; verify source-by-source"),
-    ("Free and usable for India profiles", sum(r["use_status"] == "eligible" for r in unique), "Non-paid and not explicitly sensitive/invasive"),
+    ("India-profile sources not marked paid", sum(r["use_status"] == "eligible" for r in unique), "Explicit paid-only sources excluded; unverified pricing remains unverified"),
     ("Paid-only sources excluded", sum(r["pricing"] == "paid-only" for r in unique), "Explicitly paid-only framework metadata"),
 ]
 for row in summary:
@@ -431,6 +461,7 @@ md = [
     "- Missing pricing, registration, API, website, and local-install metadata is preserved as `unverified`; it is never inferred to be free or accessible.",
     "- Sensitive or invasive people-search, breach, reverse lookup, tracking, dorking, and private-information categories are excluded.",
     "- Framework listings are not permission to automate a source. Each source remains subject to its provider terms, robots policy, authentication, and access controls.",
+    f"- The profile-focused Framework search targets **{len(framework_search_domains)}** distinct domains from academic, professional-network, business-profile, and patent categories. Domains are submitted in bounded search-provider batches; this is indexed search, not full-site scraping, and a submitted domain may return no results.",
     "- Integrated resources are limited to existing EntityOS adapters; the remainder require separate evaluation.",
     "",
     "## Dashboard",
